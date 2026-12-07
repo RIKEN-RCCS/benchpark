@@ -132,6 +132,11 @@ class ScaleLetkf(
             "{archives_path}/SCALE-LETKF.dataset-SC23.part1.20240410.tar.gz",
             False,
         )
+        # Already-expanded copies, linked instead of unpacked (see expand1/2
+        # in the ramble application). The job tests for the directories:
+        # where archives_path has none, the tarballs are unpacked as before.
+        self.add_experiment_variable("scale_database_dir", "{archives_path}/scale_database", False)
+        self.add_experiment_variable("dataset_dir", "{archives_path}/result", False)
 
         self.add_experiment_variable(
             "benchmark_dir", "benchmark.RC_GH200_128x128", False
