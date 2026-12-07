@@ -22,13 +22,19 @@ class ScaleLetkf(ExecutableApplication):
                use_mpi=False,
                index=1)
 
-    # expand files
+    # expand files - or, where the site keeps them expanded, link them. The
+    # dataset is ~55 GiB that gzip barely shrinks, so unpacking it inside
+    # the job is a 55 GiB read plus a 55 GiB write on every run. With an
+    # expanded, read-only copy, `cp -rs` builds real directories holding
+    # symlinks to its files; the benchmark only reads those and writes its
+    # own outputs (const/, anal/, bdy/, the next cycle) beside them. A
+    # *_dir that does not exist keeps the tar.
     executable(name='expand1',
-               template='tar zxf {scale_database_path}',
+               template='if [ -d "{scale_database_dir}" ]; then cp -rs "{scale_database_dir}" .; else tar zxf {scale_database_path}; fi',
                use_mpi=False,
                index=2)
     executable(name='expand2',
-               template='tar zxf {dataset_path}',
+               template='if [ -d "{dataset_dir}" ]; then cp -rs "{dataset_dir}" .; else tar zxf {dataset_path}; fi',
                use_mpi=False,
                index=3)
 
