@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from copy import deepcopy
+
 from benchpark.directives import variant
 from benchpark.experiment import Experiment
 from benchpark.programming_model import ProgrammingModel, ProgrammingModelType
@@ -21,9 +23,9 @@ class SalmonTddft(
         default="Si-1-1-1",
         values=(
             "Si-1-1-1",
-            # "Si-2-2-2",
-            # "Si-3-3-3",
-            # "Si-4-4-4",
+            "Si-2-2-2",
+            "Si-3-3-3",
+            "Si-4-4-4",
         ),
         multi=True,
         description="salmon-tddft",
@@ -31,7 +33,7 @@ class SalmonTddft(
 
     variant(
         "version",
-        default="2.2.2",
+        default="2.3.0",
         description="app version",
     )
 
@@ -40,6 +42,44 @@ class SalmonTddft(
         default=False,
         description="Build SALMON with OpenACC",
     )
+
+    def compute_applications_section_wrapper(self):
+        applications = super().compute_applications_section_wrapper()
+        # On Fugaku, keep the reference case on one node. Larger cases use multiples
+        # of 12 nodes, with four MPI ranks per node and, when OpenMP is enabled,
+        # 12 threads per rank.
+        # Si-2-2-2 rounds up the tested eight-node configuration; Si-3-3-3 and
+        # Si-4-4-4 are provisional defaults based on memory estimates.
+        # 324 nodes also avoids unsupported prime factors and local grid blocks
+        # below the stencil width in SALMON's automatic MPI decomposition.
+        nodes = {
+            "riken-fugaku": {
+                "Si-1-1-1": "1",
+                "Si-2-2-2": "12",
+                "Si-3-3-3": "72",
+                "Si-4-4-4": "324",
+            },
+            # Si-2-2-2 is expected to fit on one GH200 (96 GB GPU memory).
+            # The existing OpenACC configuration uses one GPU and MPI rank.
+            "riken-gh200": {
+                "Si-1-1-1": "1",
+                "Si-2-2-2": "1",
+            },
+            # Start with one GPU and one MPI rank for this workload on RIKYU.
+            "riken-rikyu": {"Si-2-2-2": "1"},
+        }.get(self.system_spec.name)
+        if nodes is None:
+            return applications
+        for workload, settings in applications[self.name]["workloads"].items():
+            if workload not in nodes:
+                continue
+            for name, experiment in settings["experiments"].items():
+                # Benchpark shares the base experiment dictionary across workloads.
+                # Give each workload its own variables before setting its default.
+                experiment = deepcopy(experiment)
+                experiment["variables"]["n_nodes"] = nodes[workload]
+                settings["experiments"][name] = experiment
+        return applications
 
     def compute_applications_section(self):
         self.add_experiment_variable("n_nodes", ["1"], True)

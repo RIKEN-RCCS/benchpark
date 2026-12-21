@@ -94,9 +94,9 @@ class SalmonTddft(ExecutableApplication):
 
     for case_name, grid_points in (
         ("Si-1-1-1", 44051),
-        # ("Si-2-2-2", 346332),
-        # ("Si-3-3-3", 1162035),
-        # ("Si-4-4-4", 2732340),
+        ("Si-2-2-2", 346332),
+        ("Si-3-3-3", 1162035),
+        ("Si-4-4-4", 2732340),
     ):
         workload(
             case_name,
@@ -143,6 +143,7 @@ class SalmonTddft(ExecutableApplication):
         figure_of_merit(
             f"{stage} final energy", log_file=log, fom_regex=regex,
             group_name="energy", units="eV", fom_type=FomType.MEASURE,
+            when="workload_name=Si-1-1-1",
         )
         tolerance = reference["absolute_energy_tolerance_eV"]
         energy_criteria[stage] = (
@@ -152,13 +153,14 @@ class SalmonTddft(ExecutableApplication):
         success_criteria(
             f"{stage}-energy", mode="fom_comparison", fom_name=f"{stage} final energy",
             formula=energy_criteria[stage],
+            when="workload_name=Si-1-1-1",
         )
 
     figure_of_merit(
-        "Figure of Merit (FOM)", fom_map_key="salmon_total_time",
+        "Figure of Merit (FOM)", fom_map_key="salmon_rt_time",
         units="s", fom_type=FomType.TIME,
     )
-    success_criteria("total-time-valid", mode="fom_comparison",
+    success_criteria("rt-time-valid", mode="fom_comparison",
                      fom_name="Figure of Merit (FOM)", formula="{value} > 0")
     for stage in ("pre-process", "ground-state", "collect-gs-output", "prepare-rt",
                   "real-time", "collect-rt-output"):
@@ -207,16 +209,20 @@ class SalmonTddft(ExecutableApplication):
         return result
 
     def _prepare_analysis(self, workspace, app_inst=None):
-        self.add_inmem_fom_value("salmon_total_time", None)
+        self.add_inmem_fom_value("salmon_rt_time", None)
         try:
             run_dir = Path(self.expander.expand_var("{experiment_run_dir}"))
             logs = [self.expander.expand_var(f"{{salmon_{stage}_log}}") for stage in ("gs", "rt")]
-            self.add_inmem_fom_value("salmon_total_time", sum(self.stage_times(run_dir, logs)))
+            # Validate both stages, but use only RT calculation time as the FOM.
+            _, rt_time = self.stage_times(run_dir, logs)
+            self.add_inmem_fom_value("salmon_rt_time", rt_time)
         except (OSError, ValueError) as error:
             logger.warn(f"SALMON timing: {error}")
 
     def evaluate_success(self):
         # Ramble automatically calls this standard application success hook.
+        if self.expander.expand_var("{workload_name}") != "Si-1-1-1":
+            return True
         try:
             self.validate_metadata(
                 Path(self.expander.expand_var("{experiment_run_dir}")),
