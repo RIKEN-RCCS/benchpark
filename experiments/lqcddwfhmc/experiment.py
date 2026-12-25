@@ -83,6 +83,10 @@ class Lqcddwfhmc(
         self.add_experiment_variable("n_resources_dict", grid, True)
         # Global lattice size in each dimension
         self.add_experiment_variable("total_problem_size_dict", lattice, True)
+        # H(diff) grows with the volume. Half of the default length keeps the time
+        # evolution stable on the large lattice (from the application developer).
+        if self.spec.satisfies("exec_mode=perf"):
+            self.add_experiment_variable("trajectory_length", 0.05)
 
         self.set_required_variables(
             n_resources="{px}*{py}*{pz}*{pt}",

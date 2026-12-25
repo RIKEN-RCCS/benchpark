@@ -38,6 +38,7 @@ class Lqcddwfhmc(ExecutableApplication):
             " {experiment_run_dir}/main.yaml",
             "sed -i"
             " -e '/^ *config_filename_input *:/s|:.*|: {gauge_config}|'"
+            " -e '/^ *trajectory_length *:/s|:.*|: {trajectory_length}|'"
             " -e '/^ *number_of_steps *:/s|:.*|: [{md_steps},1,3]|'"
             # Only the solvers without restart, which have 1000 here
             " -e '/^ *maximum_number_of_iteration *: *1000 *$/s|:.*|: {max_iteration}|'"
@@ -91,6 +92,12 @@ class Lqcddwfhmc(ExecutableApplication):
         workloads=["hmc"],
     )
 
+    workload_variable(
+        "trajectory_length",
+        default="0.1",
+        description="Molecular dynamics time of one trajectory",
+        workloads=["hmc"],
+    )
     workload_variable(
         "max_iteration",
         default="5000",
