@@ -58,21 +58,26 @@ class Lqcddwfhmc(
         # Scaling starts from the smallest dimension of the process grid, the first
         # one listed if several are equal, and goes on in this order. t comes first
         # and x last, because x has the strictest limit on its local size.
-        test = self.spec.satisfies("exec_mode=test")
-        if test:
+        if self.spec.satisfies("exec_mode=test"):
             # Same problem as sample_1gpu and sample_x86: H(diff) = 0.00083995
             lattice = {"lt": 8, "lz": 8, "ly": 8, "lx": 8}
             n_threads = 1
-        # Must be exec_mode=perf
+            if gpu or self.spec.satisfies("+strong"):
+                # 4 processes would leave no room for further division
+                grid = {"pt": 1, "pz": 1, "py": 1, "px": 1}
+            else:
+                grid = {"pt": 2, "pz": 2, "py": 1, "px": 1}
+        # Must be exec_mode=perf. The sizes are those of the application developer.
+        elif gpu:
+            # 32x16x16x16 per GPU on 16 GPUs
+            lattice = {"lt": 32, "lz": 32, "ly": 32, "lx": 64}
+            grid = {"pt": 2, "pz": 2, "py": 2, "px": 2}
         else:
-            lattice = {"lt": 16, "lz": 16, "ly": 16, "lx": 32}
+            # 32x16x8x12 per process on 48 processes, for Fugaku with one process
+            # of 12 threads per CMG
+            lattice = {"lt": 36, "lz": 32, "ly": 32, "lx": 64}
+            grid = {"pt": 3, "pz": 4, "py": 2, "px": 2}
             n_threads = 12
-
-        # The test lattice is too small to divide further from 4 processes
-        if gpu or (test and self.spec.satisfies("+strong")):
-            grid = {"pt": 1, "pz": 1, "py": 1, "px": 1}
-        else:
-            grid = {"pt": 2, "pz": 2, "py": 1, "px": 1}
 
         # Number of processes in each dimension
         self.add_experiment_variable("n_resources_dict", grid, True)

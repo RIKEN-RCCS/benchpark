@@ -39,6 +39,8 @@ class Lqcddwfhmc(ExecutableApplication):
             "sed -i"
             " -e '/^ *config_filename_input *:/s|:.*|: {gauge_config}|'"
             " -e '/^ *number_of_steps *:/s|:.*|: [{md_steps},1,3]|'"
+            # Only the solvers without restart, which have 1000 here
+            " -e '/^ *maximum_number_of_iteration *: *1000 *$/s|:.*|: {max_iteration}|'"
             " {experiment_run_dir}/HMC_DWF_Nf2p1_eo.yaml",
         ],
         use_mpi=False,
@@ -86,6 +88,14 @@ class Lqcddwfhmc(ExecutableApplication):
         default="2",
         description="Outermost molecular dynamics steps N. Run time grows as N,"
         " and H(diff) must decrease as 1/N^2",
+        workloads=["hmc"],
+    )
+
+    workload_variable(
+        "max_iteration",
+        default="5000",
+        description="Iteration limit of the solvers without restart. The 1000 of"
+        " the sample input can be too small for large lattices",
         workloads=["hmc"],
     )
 
