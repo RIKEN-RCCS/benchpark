@@ -29,7 +29,6 @@ class Lqcddwfhmc(MakefilePackage):
     variant('doxygen', default=False, description='Enable Doxygen documentation')
 
     depends_on("cxx", type="build")
-    depends_on("cpio", type="build")  # src/Makefile cpinclude uses cpio
 
     depends_on('mpi', when='+mpi')
     depends_on('fftw@3:', when='+fftw')
@@ -83,6 +82,12 @@ class Lqcddwfhmc(MakefilePackage):
             'PC_NVIDIA' if spec["cxx"].name == "nvhpc" else
             'PC_GNU'  # default
         ))     #TODO 've' is not really a thing...
+
+        # cpinclude copies the headers with cpio, which does not build with nvc.
+        # tar does the same copy and is always available.
+        src_makefile = FileFilter(join_path(self.stage.source_path, 'src', 'Makefile'))
+        src_makefile.filter(r'cpio -o --quiet', 'tar cf - -T -')
+        src_makefile.filter(r'cpio -idmuv --quiet', 'tar xf -')
 
         makefile_target = join_path(self.stage.source_path, 'Makefile_target.inc')
         filter = FileFilter(makefile_target)
